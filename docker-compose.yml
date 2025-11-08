@@ -1,0 +1,42 @@
+version: "3.9"
+services:
+  db:
+    image: postgres:16
+    container_name: rdv_db
+    environment:
+      POSTGRES_DB: rdv
+      POSTGRES_USER: rdv_user
+      POSTGRES_PASSWORD: rdv_pass
+    ports: ["5432:5432"]
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U rdv_user -d rdv"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build:
+      context: ../server
+      dockerfile: Dockerfile
+    container_name: rdv_server
+    environment:
+      DATABASE_URL: postgres://rdv_user:rdv_pass@db:5432/rdv
+      PORT: 8080
+      FCM_SERVER_KEY: ${FCM_SERVER_KEY}
+      BASE_URL: http://localhost:8080
+      FORM_DOMAIN: http://localhost:8080
+      DEVICE_SECRET: ${DEVICE_SECRET}
+      GEO_PROVIDER: osm
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["8080:8080"]
+    volumes:
+      - server_storage:/data
+
+volumes:
+  db_data:
+  server_storage:
